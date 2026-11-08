@@ -49,10 +49,13 @@ type Palette = {
   shadow: [number, number, number];
   threshold: number;
   toon: boolean;
+  texture?: string;
+  unlit?: boolean;
 };
 
 type SceneData = {
   referenceAspect: number;
+  background?: string;
   camera: CameraSample[];
   lightDirection: [number, number, number];
   screenCorners: [number, number, number][];
@@ -86,7 +89,7 @@ function createOutline(viewport: Vector2) {
   return new ShaderMaterial({
     uniforms: {
       viewport: { value: viewport },
-      ink: { value: new Color("#35243B") },
+      ink: { value: new Color("#30313e") },
     },
     side: BackSide,
     depthWrite: false,
@@ -116,16 +119,21 @@ function createOutline(viewport: Vector2) {
 
 function disposeModel(model: Group) {
   const materials = new Set<Material>();
+  const textures = new Set<Texture>();
   model.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     object.geometry.dispose();
     const list = Array.isArray(object.material) ? object.material : [object.material];
     list.forEach((material) => materials.add(material));
   });
-  materials.forEach((material) => material.dispose());
+  materials.forEach((material) => {
+    Object.values(material).forEach((value) => { if (value instanceof Texture) textures.add(value); });
+    material.dispose();
+  });
+  textures.forEach((texture) => texture.dispose());
 }
 
-/** The scene only draws when progress or its viewport changes. */
+/** Draw on scroll, resize, or the brief settling of a pointer response. */
 export default function StudioScene({
   progress,
   visibleFrame,
@@ -173,7 +181,7 @@ export default function StudioScene({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = NoToneMapping;
-    renderer.setClearColor("#F1F0EA");
+    renderer.setClearColor("#f6f3eb");
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -189,7 +197,15 @@ export default function StudioScene({
     const nextQuaternion = new Quaternion();
     const projected = new Vector3();
     const screenWorld: Vector3[] = [];
+    const screenCenter = new Vector3();
     const replacementMaterials = new Map<string, Material>();
+    const importedTextures = new Set<Texture>();
+    const pointer = new Vector2();
+    const pointerTarget = new Vector2();
+    const pointerQuery = matchMedia("(hover: hover) and (pointer: fine)");
+    const cameraRight = new Vector3();
+    const cameraUp = new Vector3();
+    let previousDraw = 0;
     const controller = new AbortController();
     let model: Group | undefined;
     let screenTexture: Texture | undefined;
@@ -200,7 +216,7 @@ export default function StudioScene({
     let sceneLoaded = false;
     let needsReady = true;
 
-    function draw() {
+    function draw(now = performance.now()) {
       frame = 0;
       if (disposed || contextLost || !sceneLoaded || !data || !model) return;
       const width = container!.clientWidth;
@@ -222,6 +238,16 @@ export default function StudioScene({
       const blend = cursor - index;
       camera.position.fromArray(start.position).lerp(nextPosition.fromArray(end.position), blend);
       camera.quaternion.fromArray(start.quaternion).slerp(nextQuaternion.fromArray(end.quaternion), blend);
+      // A small response makes the room feel spatial without putting the work
+      // on a perpetual animation loop. It settles completely before the dive.
+      const delta = Math.min(64, Math.max(0, now - previousDraw));
+      previousDraw = now;
+      pointer.lerp(pointerTarget, 1 - Math.exp(-delta / 120));
+      const pointerWeight = 1 - Math.min(1, progress / 0.25);
+      cameraRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      cameraUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      camera.position.addScaledVector(cameraRight, pointer.x * 0.045 * pointerWeight);
+      camera.position.addScaledVector(cameraUp, -pointer.y * 0.025 * pointerWeight);
       camera.aspect = width / height;
       const horizontalFov = start.horizontalFov + (end.horizontalFov - start.horizontalFov) * blend;
       // A portrait opening uses the same low camera with a closer, higher crop.
@@ -241,6 +267,38 @@ export default function StudioScene({
       }
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
+      if (narrow > 0 && progress > 0.05) {
+        // Keep the opening character composition, then bring the monitor into
+        // the phone's field of view as the camera approaches the workstation.
+        const focusProgress = Math.max(0, Math.min(1, (progress - 0.05) / 0.45));
+        const focus = focusProgress * focusProgress * (3 - 2 * focusProgress) * narrow;
+        projected.copy(screenCenter).project(camera);
+        camera.setViewOffset(width, height, projected.x * width * 0.5 * focus, (frameHeight / scale) * 0.18 * narrow * settle, width, height);
+        camera.updateProjectionMatrix();
+      }
+      // The opening is a centered crop of this stable drawing surface. Keep
+      // the monitor's bezel clear of its upper edge on shorter desktops, then
+      // release the correction as the crop expands into the authored camera.
+      const cropTop = Math.max(0, (height - frameHeight / scale) / 2);
+      const insetAmount = Math.max(0, Math.min(1, (width - frameWidth) / 24));
+      if (cropTop > 0 && insetAmount > 0) {
+        let monitorTop = Infinity;
+        for (const point of screenWorld) {
+          projected.copy(point).project(camera);
+          monitorTop = Math.min(monitorTop, (1 - projected.y) * height / 2);
+        }
+        // Forty pixels to the screen glass leaves roughly 24–32 to the bezel.
+        const clearance = 40 / scale;
+        const release = insetAmount * insetAmount * (3 - 2 * insetAmount);
+        const correction = Math.max(0, cropTop + clearance - monitorTop) * release;
+        if (correction > 0) {
+          const view = camera.view;
+          const offsetX = view?.enabled ? view.offsetX : 0;
+          const offsetY = view?.enabled ? view.offsetY : 0;
+          camera.setViewOffset(width, height, offsetX, offsetY - correction, width, height);
+          camera.updateProjectionMatrix();
+        }
+      }
       renderer.render(scene, camera);
 
       const corners: ScreenCorners = [];
@@ -259,12 +317,27 @@ export default function StudioScene({
         needsReady = false;
         callbacksRef.current.onReady?.();
       }
+      if (pointerWeight > 0 && pointer.distanceToSquared(pointerTarget) > 0.00001) invalidate();
     }
 
     function invalidate() {
       if (!frame && !disposed && !contextLost) frame = requestAnimationFrame(draw);
     }
     invalidateRef.current = invalidate;
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!pointerQuery.matches || progressRef.current > 0.25 || event.pointerType !== "mouse") return;
+      const bounds = container.getBoundingClientRect();
+      pointerTarget.set(
+        Math.max(-1, Math.min(1, ((event.clientX - bounds.left) / bounds.width - 0.5) * 2)),
+        Math.max(-1, Math.min(1, ((event.clientY - bounds.top) / bounds.height - 0.5) * 2)),
+      );
+      invalidate();
+    };
+    const releasePointer = () => { pointerTarget.set(0, 0); invalidate(); };
+    container.addEventListener("pointermove", onPointerMove, { passive: true });
+    container.addEventListener("pointerleave", releasePointer);
+    pointerQuery.addEventListener("change", releasePointer);
 
     const resizeObserver = new ResizeObserver(invalidate);
     resizeObserver.observe(container);
@@ -300,7 +373,10 @@ export default function StudioScene({
         }
         model = gltf.scene;
         data = metadata;
+        if (metadata.background) renderer.setClearColor(metadata.background);
         screenWorld.push(...metadata.screenCorners.map((point) => new Vector3(...point)));
+        screenWorld.forEach((point) => screenCenter.add(point));
+        screenCenter.multiplyScalar(1 / screenWorld.length);
         screenTexture = await new TextureLoader().loadAsync("/studio/screen.png");
         if (disposed) {
           screenTexture.dispose();
@@ -317,12 +393,26 @@ export default function StudioScene({
           const materialName = object.userData.studioMaterial as string;
           const palette = metadata.materials[materialName];
           const original = Array.isArray(object.material) ? object.material : [object.material];
-          original.forEach((material) => material.dispose());
+          original.forEach((material) => {
+            Object.values(material).forEach((value) => { if (value instanceof Texture) importedTextures.add(value); });
+          });
           const key = role + materialName;
           let material = replacementMaterials.get(key);
           if (!material) {
             if (role === "screen") {
               material = new MeshBasicMaterial({ map: screenTexture, side: DoubleSide });
+            } else if (role === "environmentTexture" || palette?.texture) {
+              // Keep the authored painting rather than replacing it with a
+              // single toon color. GLTF's UV orientation is already correct.
+              const imported = original[0] as Material & { map?: Texture; emissiveMap?: Texture };
+              const map = imported.emissiveMap ?? imported.map;
+              if (map) {
+                map.colorSpace = SRGBColorSpace;
+                map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+                material = new MeshBasicMaterial({ map, side: DoubleSide, toneMapped: false });
+              } else {
+                throw new Error("Studio environment texture unavailable");
+              }
             } else if (palette?.toon && role === "toon") {
               material = new ShaderMaterial({
                 uniforms: {
@@ -343,6 +433,7 @@ export default function StudioScene({
             }
             replacementMaterials.set(key, material);
           }
+          original.forEach((source) => source.dispose());
           object.material = material;
           if (role === "toon") {
             const outline = new Mesh(object.geometry, outlineMaterial);
@@ -372,9 +463,13 @@ export default function StudioScene({
       invalidateRef.current = null;
       lastCornersRef.current = null;
       resizeObserver.disconnect();
+      container.removeEventListener("pointermove", onPointerMove);
+      container.removeEventListener("pointerleave", releasePointer);
+      pointerQuery.removeEventListener("change", releasePointer);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       if (model) disposeModel(model);
+      importedTextures.forEach((texture) => texture.dispose());
       screenTexture?.dispose();
       outlineMaterial.dispose();
       renderer.dispose();

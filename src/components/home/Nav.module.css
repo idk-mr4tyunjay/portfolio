@@ -2,7 +2,7 @@
 .header[data-scrolled="true"] { background: color-mix(in srgb,var(--color-bg) 94%, transparent); backdrop-filter: blur(16px); border-bottom-color: var(--color-hairline); }
 .header[data-immersed="true"] { transform: translateY(-110%); }
 .brand { font-size: 23px; line-height: 1; letter-spacing: -.06em; font-weight: 650; text-decoration: none; justify-self: start; }
-.brand span { color: var(--studio-lilac); }
+.brand span { color: var(--studio-vermilion); }
 .links { display: flex; align-items: center; gap: 30px; }
 .links a { position: relative; padding-block: 8px; font-size: 13px; text-decoration: none; }
 .links a::after { content: ""; position: absolute; bottom: 3px; height: 1px; left: 0; right: 0; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform 180ms ease; }

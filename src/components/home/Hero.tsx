@@ -9,9 +9,31 @@ import styles from "./Hero.module.css";
 
 const StudioScene = dynamic(() => import("./StudioScene"), { ssr: false });
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
+const smoothstep = (value: number) => {
+  const clamped = clamp(value);
+  return clamped * clamped * (3 - 2 * clamped);
+};
+
+/** A rough layout resolves into the real product on the same monitor. */
+function ScreenSketch() {
+  return (
+    <svg className={styles.sketchDrawing} viewBox="0 0 1280 720" fill="none" aria-hidden="true">
+      <g className={styles.sketchLines} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M65 51 L181 48 M406 40 L690 41 M1080 20 Q1080 16 1100 16 L1196 16 Q1220 17 1218 38 Q1220 57 1196 56 L1100 57 Q1078 55 1080 20" />
+        <path d="M67 166 L495 164 M65 244 L518 241" />
+        <path d="M66 311 Q54 332 68 353 L190 354 Q206 334 192 310 Z M224 310 L355 310 Q368 333 355 354 L224 353 Q211 334 224 310" />
+        <path d="M65 397 L530 397 M66 430 L435 431 M80 486 L356 485" />
+        <path d="M83 521 L690 522 Q711 523 710 543 L709 590 Q710 608 689 609 L84 608 Q63 608 64 589 L63 542 Q64 522 83 521 M85 567 L204 567 M503 567 L523 567 L516 560 M523 567 L516 575" />
+        <path d="M810 135 Q790 134 786 161 L773 669 Q772 705 808 707 L1172 706 Q1205 707 1209 676 L1223 172 Q1224 143 1194 142 Z" />
+        <path d="M817 177 L928 179 M815 209 L1186 218 M814 289 L926 293 M812 362 L998 367 M812 441 L1177 452 M809 494 L1178 507 M806 599 L1173 611" />
+        <path d="M1110 283 L1152 283 L1152 326 L1110 325 Z M812 535 l10 11 20 -22 M849 541 L1058 544" />
+      </g>
+    </svg>
+  );
+}
 
 /** Project the same HTML work section onto the monitor's four world-space corners. */
-function screenTransform(corners: ScreenCorners, width: number, height: number) {
+function screenTransform(corners: ScreenCorners, width: number, height: number, sourceWidth = 1280, sourceHeight = 720) {
   const [p0, p1, p2, p3] = corners.map(([x, y]) => [x * width, y * height]);
   const dx1 = p1[0] - p2[0], dx2 = p3[0] - p2[0];
   const dy1 = p1[1] - p2[1], dy2 = p3[1] - p2[1];
@@ -22,14 +44,14 @@ function screenTransform(corners: ScreenCorners, width: number, height: number) 
   const g = (dx3 * dy2 - dx2 * dy3) / determinant;
   const h = (dx1 * dy3 - dx3 * dy1) / determinant;
   const matrix = [
-    (p1[0] - p0[0] + g * p1[0]) / 1280, (p1[1] - p0[1] + g * p1[1]) / 1280, 0, g / 1280,
-    (p3[0] - p0[0] + h * p3[0]) / 720, (p3[1] - p0[1] + h * p3[1]) / 720, 0, h / 720,
+    (p1[0] - p0[0] + g * p1[0]) / sourceWidth, (p1[1] - p0[1] + g * p1[1]) / sourceWidth, 0, g / sourceWidth,
+    (p3[0] - p0[0] + h * p3[0]) / sourceHeight, (p3[1] - p0[1] + h * p3[1]) / sourceHeight, 0, h / sourceHeight,
     0, 0, 1, 0, p0[0], p0[1], 0, 1,
   ];
   return matrix.every(Number.isFinite) ? `matrix3d(${matrix.join(",")})` : null;
 }
 
-export function Hero({ children, destination }: { children: ReactNode; destination: ReactNode }) {
+export function Hero({ destination }: { destination: ReactNode }) {
   const journey = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -40,6 +62,8 @@ export function Hero({ children, destination }: { children: ReactNode; destinati
   const intro = useRef<HTMLDivElement>(null);
   const cue = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLDivElement>(null);
+  const sketch = useRef<HTMLDivElement>(null);
+  const product = useRef<HTMLDivElement>(null);
   const handoff = useRef<HTMLDivElement>(null);
   const progress = useRef(0);
   const lastCorners = useRef<ScreenCorners>([]);
@@ -62,15 +86,31 @@ export function Hero({ children, destination }: { children: ReactNode; destinati
   const placeHandoff = useCallback(() => {
     const surface = handoff.current;
     if (!surface) return;
-    const amount = clamp((progress.current - 0.90) / 0.085);
-    const eased = amount * amount * (3 - 2 * amount);
+    const { width, height } = projection.current;
     const corners = lastCorners.current;
-    const left = corners.length === 4 ? Math.max(0, Math.min(...corners.map(([x]) => x))) : 0;
-    const right = corners.length === 4 ? Math.max(0, 1 - Math.max(...corners.map(([x]) => x))) : 0;
-    const top = corners.length === 4 ? Math.max(0, Math.min(...corners.map(([, y]) => y))) : 0;
-    const bottom = corners.length === 4 ? Math.max(0, 1 - Math.max(...corners.map(([, y]) => y))) : 0;
-    surface.style.clipPath = `inset(${top * (1 - eased) * 100}% ${right * (1 - eased) * 100}% ${bottom * (1 - eased) * 100}% ${left * (1 - eased) * 100}%)`;
-    surface.style.opacity = String(clamp(amount * 2));
+    const reveal = smoothstep((progress.current - 0.65) / 0.05);
+    if (corners.length !== 4 || reveal === 0) {
+      surface.style.visibility = "hidden";
+      return;
+    }
+    // Render the final section at its actual responsive width throughout.
+    // Initially only a 16:9 slice is visible inside the monitor; its projected
+    // corners and crop then open to the viewport. Text never has two positions.
+    const sourceHeight = width * 9 / 16;
+    const surfaceHeight = Math.max(height, sourceHeight);
+    const expand = smoothstep((progress.current - 0.86) / 0.11);
+    const full: ScreenCorners = [[0, 0], [1, 0], [1, sourceHeight / height], [0, sourceHeight / height]];
+    const quad: ScreenCorners = corners.map(([x, y], index) => [
+      x + (full[index][0] - x) * expand,
+      y + (full[index][1] - y) * expand,
+    ]);
+    const transform = screenTransform(quad, width, height, width, sourceHeight);
+    const cropHeight = sourceHeight + (height - sourceHeight) * expand;
+    surface.style.width = `${width}px`;
+    surface.style.height = `${surfaceHeight}px`;
+    surface.style.clipPath = `inset(0 ${(1 - reveal) * width}px ${Math.max(0, surfaceHeight - cropHeight)}px 0)`;
+    surface.style.visibility = transform ? "visible" : "hidden";
+    if (transform) surface.style.transform = transform;
   }, []);
 
   useEffect(() => {
@@ -100,10 +140,20 @@ export function Hero({ children, destination }: { children: ReactNode; destinati
     void document.fonts.ready.then(() => {
       if (cancelled) return;
       raf = requestAnimationFrame(() => {
-        const target = document.getElementById(id);
-        if (!target) return;
-        if (window.__lenis) window.__lenis.scrollTo(target, { immediate: true, offset: 0 });
-        else window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top, behavior: "instant" });
+        raf = requestAnimationFrame(() => {
+          if (cancelled) return;
+          const target = document.getElementById(id);
+          if (!target) return;
+          if (window.__lenis) {
+            // Native anchoring can move the page when the hero expands while
+            // Lenis still holds the previous scroll position and size. Sync
+            // both before Lenis resolves the target's document coordinates.
+            window.__lenis.resize();
+            window.__lenis.scrollTo(target, { immediate: true, offset: 0 });
+          } else {
+            window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top, behavior: "instant" });
+          }
+        });
       });
     });
     return () => { cancelled = true; cancelAnimationFrame(raf); };
@@ -117,16 +167,20 @@ export function Hero({ children, destination }: { children: ReactNode; destinati
       raf = 0;
       const bounds = container!.getBoundingClientRect();
       const width = viewport!.clientWidth, height = viewport!.clientHeight;
-      const distance = Math.max(1, container!.offsetHeight - height);
-      const p = animated ? clamp(-bounds.top / distance) : 0;
+      const distance = Math.max(1, bounds.height - height);
+      // Browsers preserve fractional scroll/viewport geometry even when the
+      // work section is already visually at zero. Release at that geometric
+      // endpoint, rather than leaving an inert preview above real links.
+      const reachedEnd = animated && bounds.bottom <= height + 1;
+      const p = animated ? reachedEnd ? 1 : clamp(-bounds.top / distance) : 0;
       progress.current = p;
-      const grow = clamp(p / 0.23);
+      const grow = smoothstep(p / 0.23);
       const mobile = width < 700;
       const compact = width >= 500 && height < 560;
-      const gutter = mobile ? 20 : Math.max(24, Math.min(80, width * 0.05));
+      const gutter = mobile ? 12 : 24;
       const top = compact ? 90 : mobile
         ? Math.max(Math.min(300, height * 0.40), (intro.current?.offsetTop ?? 112) + (intro.current?.offsetHeight ?? 160) + 32)
-        : Math.min(340, Math.max(270, height * 0.36));
+        : (intro.current?.offsetTop ?? 110) + (intro.current?.offsetHeight ?? 160) + 32;
       const bottom = compact ? 44 : mobile ? 58 : 48;
       const openingLeft = compact ? width * 0.49 : gutter;
       const leftInset = openingLeft * (1 - grow);
@@ -141,7 +195,7 @@ export function Hero({ children, destination }: { children: ReactNode; destinati
       const renderHeight = Math.max(height, Math.ceil((height - top - bottom) * width / (width - openingLeft - gutter)));
       const contentY = topInset + (cropHeight - renderHeight * scale) / 2;
       projection.current = { width, height, renderHeight, scale, x: leftInset, y: contentY };
-      panel!.style.clipPath = `inset(${topInset}px ${rightInset}px ${bottomInset}px ${leftInset}px round ${16 * (1 - grow)}px)`;
+      panel!.style.clipPath = `inset(${topInset}px ${rightInset}px ${bottomInset}px ${leftInset}px round ${4 * (1 - grow)}px)`;
       if (sceneContent.current) {
         if (sceneContent.current.style.height !== `${renderHeight}px`) sceneContent.current.style.height = `${renderHeight}px`;
         sceneContent.current.style.transform = `translate3d(${leftInset}px,${contentY}px,0) scale(${scale})`;
@@ -168,6 +222,16 @@ export function Hero({ children, destination }: { children: ReactNode; destinati
       container!.style.pointerEvents = p >= 1 ? "none" : "";
       placeHandoff();
       setCamera(clamp((p - 0.23) / 0.69));
+      // The sketch, finished interface and work index share one perspective.
+      // Every property is scrubbed, so reversing scroll reverses the story.
+      const build = smoothstep((p - 0.33) / 0.21);
+      if (sketch.current) {
+        const drawing = sketch.current.querySelector<SVGSVGElement>("svg");
+        if (drawing) drawing.style.opacity = String(1 - build);
+      }
+      if (product.current) {
+        product.current.style.clipPath = `inset(0 ${(1 - build) * 100}% 0 0)`;
+      }
       const nextImmersed = animated && p > 0.08 && p < 0.985;
       if (nextImmersed !== immersed) {
         immersed = nextImmersed;
@@ -236,11 +300,23 @@ export function Hero({ children, destination }: { children: ReactNode; destinati
         </div>
         <div ref={frame} className={styles.frame} aria-label="An illustrated developer at a minimal workstation">
           <div ref={posterFrame} className={styles.posterFrame} style={{ opacity: ready && animated ? 0 : 1 }}>
-            <Image src="/studio/poster.png" alt="An anonymous illustrated developer at a desk, with this portfolio on the monitor." fill priority sizes="100vw" className={styles.poster} />
+            <picture>
+              <source media="(max-width: 699px) and (max-height: 700px) and (orientation: portrait)" srcSet="/studio/poster-mobile-compact.webp" type="image/webp" />
+              <source media="(max-width: 699px) and (orientation: portrait)" srcSet="/studio/poster-mobile.webp" type="image/webp" />
+              <source media="(orientation: portrait)" srcSet="/studio/poster-tablet.webp" type="image/webp" />
+              <Image src="/studio/poster.webp" alt="An anonymous illustrated developer at a desk, with an interface sketch on the monitor." fill sizes="100vw" loading="eager" fetchPriority="high" className={styles.poster} />
+            </picture>
           </div>
           <div ref={sceneContent} className={styles.sceneContent}>
             {animated && <StudioScene progress={camera} visibleFrame={visibleFrame} portraitFraming={visibleFrame?.portrait} onReady={handleReady} onError={handleError} onScreenChange={placeScreen} className={styles.scene} />}
-            {animated && <div ref={screen} className={styles.monitorPlane} style={{ opacity: ready ? 1 : 0 }} aria-hidden="true" inert>{children}</div>}
+            {animated && (
+              <div ref={screen} className={styles.monitorPlane} style={{ opacity: ready ? 1 : 0 }} aria-hidden="true" inert>
+                <div ref={sketch} className={styles.screenSketch}><ScreenSketch /></div>
+                <div ref={product} className={styles.screenProduct}>
+                  <Image src="/images/case-studies/case-payflip.png" alt="" fill sizes="1280px" loading="eager" />
+                </div>
+              </div>
+            )}
           </div>
           {animated && <div ref={handoff} className={styles.handoff} aria-hidden="true" inert>{destination}</div>}
         </div>

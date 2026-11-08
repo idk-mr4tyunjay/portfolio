@@ -1,0 +1,16 @@
+{
+  "cameraPreserved": true,
+  "screenCornersPreserved": true,
+  "embeddedSkyline": true,
+  "glbBytes": 1441736,
+  "exportTriangles": 110969,
+  "drawGroups": 16,
+  "roles": [
+    "detail",
+    "environment",
+    "environmentTexture",
+    "screen",
+    "shadow",
+    "toon"
+  ]
+}

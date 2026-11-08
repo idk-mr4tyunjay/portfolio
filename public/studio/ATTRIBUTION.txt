@@ -9,3 +9,8 @@ https://creativecommons.org/licenses/by/4.0/
 Modifications include an anonymous face, a new garment, adapted pose,
 custom furniture, two-tone materials, camera choreography, mesh reduction
 and batching for realtime WebGL. The source rig is not included in the web asset.
+
+The minimal room, window construction and painted skyline art direction
+were created for this portfolio. The painted skyline was AI-generated.
+The original styled crop is fitted to the anonymous head; the overlapping
+underlying cap is omitted from the final visible export.

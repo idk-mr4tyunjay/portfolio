@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),WebSocket=require('next/dist/compiled/ws');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const target=await require('./incognito.cjs')();const ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const pending=new Map(),errors=[];
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){pending.get(m.id)?.(m);pending.delete(m.id)}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text)};
+const send=(method,params={})=>new Promise((resolve,reject)=>{pending.set(++id,m=>m.error?reject(m.error):resolve(m.result));ws.send(JSON.stringify({id,method,params}))});
+const run=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value};
+await send('Page.enable');await send('Runtime.enable');await send('Emulation.setFocusEmulationEnabled',{enabled:true});
+await send('Page.navigate',{url:'http://localhost:3001/'});await sleep(1600);await run(`document.querySelector('a[href="#index"]').click()`);await sleep(200);
+const work=await run(`({top:document.getElementById('index').getBoundingClientRect().top,focused:document.activeElement.id})`);assert.ok(Math.abs(work.top)<2);assert.equal(work.focused,'index');
+await run(`document.querySelector('#index a').click()`);await sleep(1400);const project=await run(`({path:location.pathname,title:document.querySelector('h1').textContent})`);assert.equal(project.path,'/work/payflip');assert.equal(project.title,'Payflip');
+await send('Page.navigate',{url:'http://localhost:3001/#about'});await sleep(1600);const about=await run(`({top:document.getElementById('about').getBoundingClientRect().top,title:document.querySelector('#about h2').textContent,hidden:document.hidden,focus:document.hasFocus(),fonts:document.fonts.status,y:scrollY,hero:document.getElementById('top').offsetHeight,limit:window.__lenis?.limit,viewport:innerHeight})`);assert.ok(Math.abs(about.top)<85);
+await send('Page.navigate',{url:'http://localhost:3001/notes'});await sleep(1300);const notes=await run(`({h1:document.querySelector('h1').textContent,links:document.querySelectorAll('a[href^="/notes/"]').length})`);assert.ok(notes.links>0);
+assert.equal(errors.length,0);console.log(JSON.stringify({incognito:target.incognito,work,project,about,notes,errors}));await send('Page.close');ws.close();})();

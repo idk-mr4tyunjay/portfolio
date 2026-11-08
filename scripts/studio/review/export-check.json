@@ -1,0 +1,24 @@
+{
+  "source": "approved studio environment",
+  "editableMaster": "polished-studio.blend",
+  "bytes": 1441736,
+  "drawGroups": 16,
+  "sourceTriangles": 415619,
+  "exportTriangles": 110969,
+  "removedFabricArtifacts": [
+    "Studio folded collar left",
+    "Studio folded collar right",
+    "Studio collar stand",
+    "Studio shoulder fold",
+    "Studio back fold",
+    "Studio waist fold",
+    "Studio centre pleat",
+    "Studio back yoke",
+    "Studio swept hair"
+  ],
+  "cameraSamples": 121,
+  "environmentRoles": [
+    "environment",
+    "environmentTexture"
+  ]
+}
