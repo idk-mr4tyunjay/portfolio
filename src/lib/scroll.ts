@@ -17,7 +17,8 @@ export function smoothScrollTo(id: string): boolean {
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (window.__lenis && !reduced) {
-    window.__lenis.scrollTo(target, { offset: 0 });
+    window.__lenis.resize();
+    window.__lenis.scrollTo(target, { offset: -(parseFloat(getComputedStyle(target).scrollMarginTop) || 0) });
   } else {
     target.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
   }

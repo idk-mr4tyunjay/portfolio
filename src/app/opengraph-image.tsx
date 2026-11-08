@@ -6,19 +6,18 @@ import { SITE } from "@/data/site";
 /*
   Social share card — 1200×630 PNG generated at build with next/og.
   Also serves as the Twitter image (crawlers fall back to og:image).
-  Mirrors the hero: cream ground, Archivo wordmark, mono meta lines.
-  Colors are the light-theme tokens from globals.css.
+  Mirrors the alpine hero: charcoal ground, Archivo wordmark, restrained red.
 */
 
 // Read at build time — paths stay literal so file tracing picks them up.
 const ARCHIVO_BOLD = readFileSync(join(process.cwd(), "src/assets/fonts/Archivo-Bold.ttf"));
 const MONO_REGULAR = readFileSync(join(process.cwd(), "src/assets/fonts/JetBrainsMono-Regular.ttf"));
 
-const BG = "#f1f0ea";
-const FG = "#35243b";
-const MUTED = "#665a69";
-const HAIRLINE = "#d7d0d7";
-const ACCENT = "#684f70";
+const BG = "#10191e";
+const FG = "#edf1ee";
+const MUTED = "#a8b7bd";
+const HAIRLINE = "#3b4a50";
+const ACCENT = "#db4c32";
 
 // Baked at build. The fonts are read off disk, which only exists then.
 export const dynamic = "force-static";
@@ -28,7 +27,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default function OpengraphImage() {
-  const tagline = `${SITE.heroHeadline.lead} ${SITE.heroHeadline.continuation}`;
+  const tagline = "Apps, tools, and the systems that make them work.";
 
   return new ImageResponse(
     (

@@ -50,3 +50,5 @@ claude.md
 04-*
 .claude/
 firebase-debug.log
+__pycache__/
+*.pyc

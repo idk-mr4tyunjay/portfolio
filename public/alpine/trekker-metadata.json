@@ -1,0 +1,172 @@
+{
+  "name": "Original Alpine Trekker",
+  "license": "Original artwork created for this portfolio; no third-party assets or textures.",
+  "source_script": "scripts/alpine/create-trekker.py",
+  "source_blend": "/Users/mruthunjay/.codex/visualizations/2026/11/06/01a1afea-80e9-7551-bd29-bc4ead53e0ab/alpine-build/trekker/trekker.blend",
+  "coordinate_system": {
+    "authoring": "Right handed Blender Z up, front -Y, ground Z = 0",
+    "gltf": "Right handed Y up, front +Z after Blender glTF export",
+    "units": "meters"
+  },
+  "bbox_blender": {
+    "min": [
+      -0.3872271180152893,
+      -0.18155084550380707,
+      -9.313225746154785e-09
+    ],
+    "max": [
+      0.4003477096557617,
+      0.32712092995643616,
+      1.8078997135162354
+    ]
+  },
+  "dimensions_m": [
+    0.787574827671051,
+    0.5086717754602432,
+    1.807899722829461
+  ],
+  "triangles": 23478,
+  "glb_bytes": 462288,
+  "root": "Trekker",
+  "animation_nodes": [
+    "Body",
+    "Arm_L",
+    "Arm_R",
+    "Leg_L",
+    "Leg_R",
+    "Head",
+    "Backpack"
+  ],
+  "node_pivots_blender": {
+    "Trekker": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "Body": [
+      0.0,
+      0.0,
+      -0.016144445165991783
+    ],
+    "Head": [
+      0.0,
+      0.0,
+      1.4738556146621704
+    ],
+    "Backpack": [
+      0.0,
+      0.11999999731779099,
+      1.2238556146621704
+    ],
+    "Arm_L": [
+      0.22699999809265137,
+      0.0,
+      1.4188555479049683
+    ],
+    "Arm_R": [
+      -0.22699999809265137,
+      0.0,
+      1.4188555479049683
+    ],
+    "Leg_L": [
+      0.1080000028014183,
+      0.0,
+      0.9138555526733398
+    ],
+    "Leg_R": [
+      -0.1080000028014183,
+      0.0,
+      0.9138555526733398
+    ]
+  },
+  "materials": [
+    "Anodized graphite hardware",
+    "Black rubber and webbing",
+    "Blue black reflective snow lens",
+    "Charcoal reinforced panels",
+    "Cool lens edge reflection",
+    "Deep red seam binding",
+    "Graphite pack binding",
+    "Graphite woven snow pants",
+    "Slate technical backpack",
+    "Vermilion technical shell",
+    "Warm red shell stitch"
+  ],
+  "mesh_nodes": [
+    "Shell sculpted torso",
+    "Elasticated shell hem",
+    "Shell hem stitch",
+    "Weatherproof front zipper",
+    "Zipper pale seam",
+    "Zipper pull",
+    "Shell sleeve L",
+    "Adjustable cuff L",
+    "Raglan shoulder seam L",
+    "Forearm dart L",
+    "Slanted hand pocket zip L",
+    "Pocket zip piping L",
+    "Insulated mitten L",
+    "Mitten thumb L",
+    "Mitten reinforcement seam L",
+    "Shell sleeve R",
+    "Adjustable cuff R",
+    "Raglan shoulder seam R",
+    "Forearm dart R",
+    "Slanted hand pocket zip R",
+    "Pocket zip piping R",
+    "Insulated mitten R",
+    "Mitten thumb R",
+    "Mitten reinforcement seam R",
+    "Snow pants seat",
+    "Articulated snow pants L",
+    "Knee dart L",
+    "Pants outer seam L",
+    "Reinforced gaiter L",
+    "Boot lugged sole L",
+    "Technical boot upper L",
+    "Boot toe rand L",
+    "Boot lace L 0",
+    "Boot lace L 1",
+    "Boot lace L 2",
+    "Articulated snow pants R",
+    "Knee dart R",
+    "Pants outer seam R",
+    "Reinforced gaiter R",
+    "Boot lugged sole R",
+    "Technical boot upper R",
+    "Boot toe rand R",
+    "Boot lace R 0",
+    "Boot lace R 1",
+    "Boot lace R 2",
+    "Open insulated fabric hood",
+    "Bound hood opening",
+    "Hood crown seam",
+    "Black covered face",
+    "Raised shell storm collar",
+    "Soft snow goggle frame",
+    "One piece reflective snow lens",
+    "Lens upper edge glint",
+    "Goggle strap L",
+    "Goggle strap R",
+    "Technical pack main volume",
+    "Pack rain lid",
+    "Padded shoulder harness L",
+    "Harness stitch L",
+    "Pack lid compression strap L",
+    "Pack side binding L",
+    "Padded shoulder harness R",
+    "Harness stitch R",
+    "Pack lid compression strap R",
+    "Pack side binding R",
+    "Pack haul loop",
+    "Sternum webbing",
+    "Sternum buckle"
+  ],
+  "qa_images": [
+    "trekker-three-quarter.png",
+    "trekker-front.png",
+    "trekker-back.png",
+    "trekker-80px.png"
+  ],
+  "notes": "Anonymous fully covered adult. Separate rigid limb pivots support gentle motion, not skeletal walking. No textures, no external dependencies."
+}

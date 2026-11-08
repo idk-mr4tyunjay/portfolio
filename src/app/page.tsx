@@ -1,11 +1,6 @@
 import { Nav } from "@/components/home/Nav";
-import { Hero } from "@/components/home/Hero";
-import { WorkIndex } from "@/components/home/WorkIndex";
-import { SideProjects } from "@/components/home/SideProjects";
-import { About } from "@/components/home/About";
-import { NotesPreview } from "@/components/home/NotesPreview";
-import { Contact } from "@/components/home/Contact";
-import { Footer } from "@/components/home/Footer";
+import { AlpineExperience } from "@/components/alpine/AlpineExperience";
+import { AlpineContent } from "@/components/alpine/AlpineContent";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE } from "@/data/site";
 
@@ -31,16 +26,10 @@ export default function Home() {
           ],
         }}
       />
-      <Nav />
+      <Nav variant="alpine" />
       <main id="main-content">
-        <Hero destination={<WorkIndex preview />} />
-        <WorkIndex />
-        <SideProjects />
-        <About />
-        <NotesPreview />
-        <Contact />
+        <AlpineExperience><AlpineContent /></AlpineExperience>
       </main>
-      <Footer />
     </>
   );
 }

@@ -1,0 +1,24 @@
+ALPINE DESCENT — SCENE CREDITS
+
+Mountain shape adapted from SRTM and GMTED2010 elevation data courtesy of
+the U.S. Geological Survey; distributed via Mapzen / AWS Terrain Tiles.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+Inspired by the Ama Dablam massif. Cropped, vertically scaled and artistically
+reshaped for this portfolio. This is an artistic visualization, not a survey.
+
+Rock Face 03 — Dario Barresi / Rico Cilliers, Poly Haven (CC0).
+https://polyhaven.com/a/rock_face_03
+Snow 02 — Rob Tuytel, Poly Haven (CC0).
+https://polyhaven.com/a/snow_02
+License: https://polyhaven.com/license
+
+Trekker: original procedural Blender model created for this portfolio.
+Meadow: original instanced grass and flower geometry.
+Runtime lighting uses Three.js RoomEnvironment (MIT); source included in
+Three.js examples. Native lighting studies also use Poly Haven Studio Small 09
+by Sergej Majboroda (CC0): https://polyhaven.com/a/studio_small_09
+
+All source meshes and authoring scripts are original except the credited
+elevation data and materials. No third-party character models are used.
