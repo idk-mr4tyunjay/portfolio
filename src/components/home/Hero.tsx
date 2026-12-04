@@ -301,10 +301,10 @@ export function Hero({ destination }: { destination: ReactNode }) {
         <div ref={frame} className={styles.frame} aria-label="An illustrated developer at a minimal workstation">
           <div ref={posterFrame} className={styles.posterFrame} style={{ opacity: ready && animated ? 0 : 1 }}>
             <picture>
-              <source media="(max-width: 699px) and (max-height: 700px) and (orientation: portrait)" srcSet="/studio/poster-mobile-compact.webp" type="image/webp" />
-              <source media="(max-width: 699px) and (orientation: portrait)" srcSet="/studio/poster-mobile.webp" type="image/webp" />
-              <source media="(orientation: portrait)" srcSet="/studio/poster-tablet.webp" type="image/webp" />
-              <Image src="/studio/poster.webp" alt="An anonymous illustrated developer at a desk, with an interface sketch on the monitor." fill sizes="100vw" loading="eager" fetchPriority="high" className={styles.poster} />
+              <source media="(max-width: 699px) and (max-height: 700px) and (orientation: portrait)" srcSet="/studio/poster-mobile-compact.webp?v=window-3" type="image/webp" />
+              <source media="(max-width: 699px) and (orientation: portrait)" srcSet="/studio/poster-mobile.webp?v=window-3" type="image/webp" />
+              <source media="(orientation: portrait)" srcSet="/studio/poster-tablet.webp?v=window-3" type="image/webp" />
+              <Image src="/studio/poster.webp?v=window-3" alt="An anonymous illustrated developer at a desk, with an interface sketch on the monitor." fill sizes="100vw" loading="eager" fetchPriority="high" className={styles.poster} />
             </picture>
           </div>
           <div ref={sceneContent} className={styles.sceneContent}>

@@ -23,6 +23,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { createWindowViewMaterial } from "./window-view";
 
 export type ScreenCorners = [number, number][];
 
@@ -133,7 +134,7 @@ function disposeModel(model: Group) {
   textures.forEach((texture) => texture.dispose());
 }
 
-/** Draw on scroll, resize, or the brief settling of a pointer response. */
+/** Ambient sky motion runs only while the window is in view; the camera settles. */
 export default function StudioScene({
   progress,
   visibleFrame,
@@ -203,6 +204,7 @@ export default function StudioScene({
     const pointer = new Vector2();
     const pointerTarget = new Vector2();
     const pointerQuery = matchMedia("(hover: hover) and (pointer: fine)");
+    const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
     const cameraRight = new Vector3();
     const cameraUp = new Vector3();
     let previousDraw = 0;
@@ -215,16 +217,22 @@ export default function StudioScene({
     let contextLost = false;
     let sceneLoaded = false;
     let needsReady = true;
+    let windowView: ShaderMaterial | undefined;
+    let ambientTime = 0;
+    let ambientTimer = 0;
+    let inView = true;
 
     function draw(now = performance.now()) {
       frame = 0;
-      if (disposed || contextLost || !sceneLoaded || !data || !model) return;
+      clearTimeout(ambientTimer);
+      if (disposed || contextLost || document.hidden || !sceneLoaded || !data || !model) return;
       const width = container!.clientWidth;
       const height = container!.clientHeight;
       const frameWidth = visibleFrameRef.current.width ?? width;
       const frameHeight = visibleFrameRef.current.height ?? height;
       if (width <= 0 || height <= 0 || frameWidth <= 0 || frameHeight <= 0) return;
-      if (bufferSize.x !== width || bufferSize.y !== height) {
+      const resized = bufferSize.x !== width || bufferSize.y !== height;
+      if (resized) {
         bufferSize.set(width, height);
         renderer.setSize(width, height, false);
       }
@@ -242,6 +250,11 @@ export default function StudioScene({
       // on a perpetual animation loop. It settles completely before the dive.
       const delta = Math.min(64, Math.max(0, now - previousDraw));
       previousDraw = now;
+      const animateWindow = inView && progress < .32 && !motionQuery.matches;
+      if (animateWindow && windowView) {
+        ambientTime += delta / 1000;
+        windowView.uniforms.time.value = ambientTime;
+      }
       pointer.lerp(pointerTarget, 1 - Math.exp(-delta / 120));
       const pointerWeight = 1 - Math.min(1, progress / 0.25);
       cameraRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -311,17 +324,22 @@ export default function StudioScene({
         projected.copy(point).project(camera);
         corners.push([(projected.x + 1) / 2, (1 - projected.y) / 2]);
       }
+      const previousCorners = lastCornersRef.current;
+      const cornersChanged = resized || !previousCorners || previousCorners.length !== corners.length || corners.some((point, i) =>
+        Math.abs(point[0] - previousCorners[i][0]) > 0.0000001 || Math.abs(point[1] - previousCorners[i][1]) > 0.0000001,
+      );
       lastCornersRef.current = corners;
-      callbacksRef.current.onScreenChange?.(corners);
+      if (cornersChanged) callbacksRef.current.onScreenChange?.(corners);
       if (needsReady) {
         needsReady = false;
         callbacksRef.current.onReady?.();
       }
       if (pointerWeight > 0 && pointer.distanceToSquared(pointerTarget) > 0.00001) invalidate();
+      else if (animateWindow) ambientTimer = window.setTimeout(invalidate, 32);
     }
 
     function invalidate() {
-      if (!frame && !disposed && !contextLost) frame = requestAnimationFrame(draw);
+      if (!frame && !disposed && !contextLost && !document.hidden) frame = requestAnimationFrame(draw);
     }
     invalidateRef.current = invalidate;
 
@@ -338,12 +356,22 @@ export default function StudioScene({
     container.addEventListener("pointermove", onPointerMove, { passive: true });
     container.addEventListener("pointerleave", releasePointer);
     pointerQuery.addEventListener("change", releasePointer);
+    const visibility = () => { clearTimeout(ambientTimer); cancelAnimationFrame(frame); frame=0; previousDraw=performance.now(); invalidate(); };
+    document.addEventListener("visibilitychange", visibility);
+    motionQuery.addEventListener("change", visibility);
+    const intersection = new IntersectionObserver(entries => {
+      inView = entries[0]?.isIntersecting ?? false;
+      if (inView) { previousDraw=performance.now(); invalidate(); }
+      else clearTimeout(ambientTimer);
+    });
+    intersection.observe(container);
 
     const resizeObserver = new ResizeObserver(invalidate);
     resizeObserver.observe(container);
     const onContextLost = (event: Event) => {
       event.preventDefault();
       contextLost = true;
+      clearTimeout(ambientTimer);
       callbacksRef.current.onError?.();
     };
     const onContextRestored = () => {
@@ -409,7 +437,8 @@ export default function StudioScene({
               if (map) {
                 map.colorSpace = SRGBColorSpace;
                 map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-                material = new MeshBasicMaterial({ map, side: DoubleSide, toneMapped: false });
+                windowView = createWindowViewMaterial(map);
+                material = windowView;
               } else {
                 throw new Error("Studio environment texture unavailable");
               }
@@ -460,12 +489,16 @@ export default function StudioScene({
       disposed = true;
       controller.abort();
       cancelAnimationFrame(frame);
+      clearTimeout(ambientTimer);
       invalidateRef.current = null;
       lastCornersRef.current = null;
       resizeObserver.disconnect();
+      intersection.disconnect();
       container.removeEventListener("pointermove", onPointerMove);
       container.removeEventListener("pointerleave", releasePointer);
       pointerQuery.removeEventListener("change", releasePointer);
+      document.removeEventListener("visibilitychange", visibility);
+      motionQuery.removeEventListener("change", visibility);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       if (model) disposeModel(model);

@@ -11,3 +11,8 @@ Checks cover six viewport sizes, opening composition, drawing-buffer stability, 
 Capture poster source PNGs with `node scripts/qa/capture-studio.cjs WIDTH HEIGHT NAME`, using 1440×900 desktop, 390×844 mobile, 320×620 compact mobile and 768×1024 tablet. The capture includes the actual opening sketch; compress to WebP for `public/studio/poster*.webp`. The Blender exporter intentionally writes its offline poster only to the review directory.
 
 Run `node scripts/qa/navigation.cjs` to check the Work shortcut, Payflip route, direct About hash, and notebook links.
+
+Run `STUDIO_BROWSER_PORT=9348 STUDIO_BASE_URL=http://localhost:3002 node scripts/qa/window.cjs`
+for window motion: compares screenshots three seconds apart, requires visible
+motion outside while the desk stays still, and checks rendering suspension after
+the opening and the static reduced-motion fallback.

@@ -1,7 +1,7 @@
 {
   "source": "approved studio environment",
   "editableMaster": "polished-studio.blend",
-  "bytes": 1441736,
+  "bytes": 1441676,
   "drawGroups": 16,
   "sourceTriangles": 415619,
   "exportTriangles": 110969,
@@ -20,5 +20,13 @@
   "environmentRoles": [
     "environment",
     "environmentTexture"
-  ]
+  ],
+  "window": {
+    "openingWidth": 1.41,
+    "openingHeight": 2.63,
+    "jambWidth": 0.018,
+    "revealDepth": 0.14,
+    "sillDepth": 0.19,
+    "sillThickness": 0.022
+  }
 }

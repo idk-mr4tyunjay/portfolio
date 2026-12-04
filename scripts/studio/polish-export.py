@@ -4,7 +4,7 @@ Run: blender --background --python this.py -- --source input.blend --output publ
 import bpy, json, math, argparse, sys, bmesh, shutil
 from pathlib import Path
 from mathutils import Vector, Matrix
-p=argparse.ArgumentParser();p.add_argument('--source',required=True);p.add_argument('--output',required=True);p.add_argument('--editable',required=True);p.add_argument('--review-output')
+p=argparse.ArgumentParser();p.add_argument('--source',required=True);p.add_argument('--output',required=True);p.add_argument('--editable',required=True);p.add_argument('--review-output');p.add_argument('--skip-renders',action='store_true')
 args=p.parse_args(sys.argv[sys.argv.index('--')+1:]);out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
 review=Path(args.review_output) if args.review_output else Path(args.editable).parent/'review';review.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=args.source)
@@ -36,6 +36,28 @@ recolor('ENV shaded window reveal','7c8399')
 recolor('ENV vermilion edge','b96151')
 recolor('ENV warm sill','ddd1b9')
 recolor('ENV architectural seam','c6bcaa')
+
+# A broad studio opening with a slim frame. Keep the approved camera and all
+# workstation geometry; change only the isolated architectural environment.
+R=s.camera.matrix_world.to_quaternion()@Vector((1,0,0));R.z=0;R.normalize()
+N=Vector((R.y,-R.x,0));Z=Vector((0,0,1));C=s.camera.location-N*8;C.z=0
+def room_point(x,z,depth=0):return C+R*x+Z*z+N*depth
+def resize_environment(name,x,z,w,h,d,depth=0):
+ ob=s.objects['ENV '+name];ob.location=room_point(x,z,depth);ob.dimensions=(w,h,d)
+left,right,bottom,top=-1.91,-.50,.22,2.85
+resize_environment('wall right',(right+4)/2,2,4-right,4,.16)
+resize_environment('wall left',(-4+left)/2,2,left+4,4,.16)
+resize_environment('wall below window',(left+right)/2,bottom/2,right-left,bottom,.16)
+resize_environment('wall above window',(left+right)/2,(top+4)/2,right-left,4-top,.16)
+resize_environment('left window jamb',left+.009,(bottom+top)/2,.018,top-bottom,.14,.015)
+resize_environment('right window jamb',right-.009,(bottom+top)/2,.018,top-bottom,.14,.015)
+resize_environment('window head',(left+right)/2,top-.009,right-left,.018,.14,.015)
+resize_environment('window sill',(left+right)/2,bottom-.009,right-left+.04,.022,.19,.015)
+s.objects['ENV window sill'].modifiers['Small sill edge'].width=.003
+for vertex,point in zip(s.objects['ENV diagonal shade'].data.vertices,[(right,bottom),(right,2.65),(2.02,bottom)]):vertex.co=room_point(*point,.083)
+for vertex,point in zip(s.objects['ENV distant painted city'].data.vertices,[(left-.35,bottom-.25),(right+.35,bottom-.25),(right+.35,top+.55),(left-.35,top+.55)]):vertex.co=room_point(*point,-.45)
+window_proportions={'openingWidth':right-left,'openingHeight':top-bottom,'jambWidth':.018,'revealDepth':.14,'sillDepth':.19,'sillThickness':.022}
+bpy.context.view_layer.update()
 
 # Remove detached flat fabric marks and the crossed, zero-thickness collar panels.
 removed=['Studio folded collar left','Studio folded collar right','Studio collar stand','Studio shoulder fold','Studio back fold','Studio waist fold','Studio centre pleat','Studio back yoke','Studio swept hair']
@@ -102,7 +124,7 @@ s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RG
 bpy.ops.wm.save_as_mainfile(filepath=args.editable)
 # Web fallback posters include the DOM sketch and are captured from the app.
 # Keep offline renders in review output so re-exporting never replaces them.
-for frame,name in [(1,'blender-poster.png'),(55,'approach-review.png')]:
+for frame,name in ([] if args.skip_renders else [(1,'blender-poster.png'),(55,'approach-review.png')]):
  s.frame_set(frame);s.render.filepath=str(review/name);bpy.ops.render.render(write_still=True)
 s.frame_set(1);bpy.context.view_layer.update()
 
@@ -157,7 +179,7 @@ for (role,mat_name),objects in groups.items():
  ob.data.calc_loop_triangles();counts['exportTriangles']+=len(ob.data.loop_triangles)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=str(out/'scene.glb'),export_format='GLB',use_selection=True,use_active_scene=True,export_yup=True,export_apply=False,export_animations=False,export_cameras=False,export_extras=True,export_materials='EXPORT',export_image_format='JPEG',export_meshopt_compression_enable=True,export_meshopt_extension='EXT_meshopt_compression')
-metadata={'version':2,'referenceAspect':16/9,'materials':materials,'lightDirection':light_direction,'screenCorners':corners,'camera':samples,'counts':counts,'background':'#f0eadd'}
+metadata={'version':3,'referenceAspect':16/9,'materials':materials,'lightDirection':light_direction,'screenCorners':corners,'camera':samples,'counts':counts,'background':'#f0eadd','window':window_proportions}
 (out/'scene.json').write_text(json.dumps(metadata,separators=(',',':')))
 report={'source':'approved studio environment','editableMaster':'polished-studio.blend','bytes':(out/'scene.glb').stat().st_size,'drawGroups':len(groups),**counts,'removedFabricArtifacts':removed,'cameraSamples':len(samples),'environmentRoles':['environment','environmentTexture']}
 (review/'export-check.json').write_text(json.dumps(report,indent=2));print('EXPORT:'+json.dumps(report))
